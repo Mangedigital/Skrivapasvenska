@@ -33,7 +33,7 @@ export function generateFeedback(wpm: number, accuracy: number, errors: Array<{ 
 
   // Error-specific feedback
   const errorTypes = new Map(errors.map(e => [e.type, e.count]));
-  
+
   if (errorTypes.get('Stor/liten bokstav')) {
     tips.push({
       title: 'Var uppmärksam på stor och liten bokstav',
@@ -42,10 +42,26 @@ export function generateFeedback(wpm: number, accuracy: number, errors: Array<{ 
     });
   }
 
-  if (errorTypes.get('Ordform')) {
+  if (errorTypes.get('Mellanslag')) {
     tips.push({
-      title: 'Öva på bestämd och obestämd form',
-      description: 'Var extra uppmärksam på när du ska använda bestämd form (t.ex. "hunden") eller obestämd form (t.ex. "en hund").',
+      title: 'Kontrollera dina mellanslag',
+      description: 'Använd bara ett mellanslag mellan ord. Dubbelkolla att du inte missar mellanslag eller lägger till för många.',
+      priority: 2
+    });
+  }
+
+  if (errorTypes.get('Skiljetecken')) {
+    tips.push({
+      title: 'Öva på skiljetecken',
+      description: 'Var noga med punkt, komma och andra skiljetecken. Läs igenom texten noggrant innan du skriver.',
+      priority: 2
+    });
+  }
+
+  if (errorTypes.get('Stavning')) {
+    tips.push({
+      title: 'Förbättra din stavning',
+      description: 'Läs måltexten noga innan du börjar skriva. Var extra uppmärksam på svenska bokstäver som å, ä och ö.',
       priority: 1
     });
   }

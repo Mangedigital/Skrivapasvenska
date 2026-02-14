@@ -2,7 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { RefreshCcw, CheckCircle, Keyboard, ArrowLeft } from 'lucide-react';
 import TextDisplay from './TextDisplay';
 import ErrorSummary from './ErrorSummary';
+import PerformanceTips from './PerformanceTips';
+import CharacterHeatmap from './CharacterHeatmap';
 import { analyzeText, calculateAccuracy } from '../utils/textAnalysis';
+import { analyzeCharErrors } from '../utils/charAnalysis';
+import { generateFeedback } from '../utils/feedbackAnalysis';
+import { saveResult } from '../utils/progressStorage';
 import { sampleTexts } from '../data/sampleTexts';
 import type { JobCategory } from '../App';
 
@@ -21,6 +26,9 @@ export default function TypingTest({ category, onBack }: TypingTestProps) {
   const [showAnalysis, setShowAnalysis] = useState(false);
   const [difficulty, setDifficulty] = useState<'easy' | 'medium' | 'hard'>('easy');
   const [errors, setErrors] = useState<Array<{ type: string; description: string; count: number }>>([]);
+  const [tips, setTips] = useState<Array<{ title: string; description: string; priority: number }>>([]);
+  const [showTips, setShowTips] = useState(false);
+  const [charErrors, setCharErrors] = useState<Record<string, number>>({});
 
   const getNewText = useCallback(() => {
     const textsForCategory = sampleTexts.filter(
@@ -39,36 +47,58 @@ export default function TypingTest({ category, onBack }: TypingTestProps) {
     setIsCompleted(false);
     setShowAnalysis(false);
     setErrors([]);
+    setTips([]);
+    setShowTips(false);
+    setCharErrors({});
   }, [getNewText]);
 
   useEffect(() => {
     resetTest();
   }, [resetTest, difficulty]);
 
-  const calculateStats = useCallback(() => {
-    if (!startTime) return;
-    const timeElapsed = (Date.now() - startTime) / 1000 / 60;
-    const wordsTyped = currentText.trim().split(/\s+/).length;
+  const calculateStats = useCallback((text: string, start: number | null) => {
+    if (!start) return;
+    const timeElapsed = (Date.now() - start) / 1000 / 60;
+    const wordsTyped = text.trim().split(/\s+/).length;
     const newWpm = Math.round(wordsTyped / timeElapsed);
-    const newAccuracy = calculateAccuracy(currentText, targetText);
+    const newAccuracy = calculateAccuracy(text, targetText);
     setWpm(newWpm);
     setAccuracy(newAccuracy);
-  }, [currentText, startTime, targetText]);
+  }, [targetText]);
 
   const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const newText = e.target.value;
+    let currentStart = startTime;
     if (!startTime && newText.length === 1) {
-      setStartTime(Date.now());
+      currentStart = Date.now();
+      setStartTime(currentStart);
     }
     setCurrentText(newText);
-    calculateStats();
+    calculateStats(newText, currentStart);
     setIsCompleted(newText.trim().endsWith('.'));
   };
 
   const handleAnalyze = () => {
     const textErrors = analyzeText(currentText, targetText);
+    const charErrs = analyzeCharErrors(currentText, targetText);
     setErrors(textErrors);
+    setCharErrors(charErrs);
     setShowAnalysis(true);
+    const feedback = generateFeedback(wpm, accuracy, textErrors);
+    setTips(feedback);
+    setShowTips(feedback.length > 0);
+
+    if (category) {
+      saveResult({
+        category,
+        difficulty,
+        wpm,
+        accuracy,
+        errors: textErrors.map(e => ({ type: e.type, count: e.count })),
+        charErrors: charErrs,
+        timestamp: Date.now(),
+      });
+    }
   };
 
   const difficultyOptions = [
@@ -155,6 +185,12 @@ export default function TypingTest({ category, onBack }: TypingTestProps) {
 
       {showAnalysis && (
         <ErrorSummary errors={errors} accuracy={accuracy} wpm={wpm} />
+      )}
+
+      {showAnalysis && <CharacterHeatmap charErrors={charErrors} />}
+
+      {showTips && tips.length > 0 && (
+        <PerformanceTips tips={tips} onClose={() => setShowTips(false)} />
       )}
     </div>
   );

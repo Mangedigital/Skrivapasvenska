@@ -17,17 +17,21 @@ declare global {
 }
 
 export default function TextDisplay({ targetText, currentText }: TextDisplayProps) {
+  const isVoiceAvailable = typeof window !== 'undefined' && window.responsiveVoice;
+
   const handleSpeak = () => {
-    if (window.responsiveVoice.isPlaying()) {
-      window.responsiveVoice.cancel();
-    } else {
-      window.responsiveVoice.speak(targetText, "Swedish Female", {
-        rate: 0.9,
-        pitch: 1,
-        onend: () => {
-          console.log("Finished speaking");
-        }
-      });
+    if (!isVoiceAvailable) return;
+    try {
+      if (window.responsiveVoice.isPlaying()) {
+        window.responsiveVoice.cancel();
+      } else {
+        window.responsiveVoice.speak(targetText, "Swedish Female", {
+          rate: 0.9,
+          pitch: 1,
+        });
+      }
+    } catch {
+      // Silently handle if responsiveVoice fails
     }
   };
 
@@ -109,13 +113,15 @@ export default function TextDisplay({ targetText, currentText }: TextDisplayProp
             }
           })}
         </div>
-        <button
-          onClick={handleSpeak}
-          className="ml-4 p-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-full transition-colors"
-          title="Lyssna på texten"
-        >
-          <Volume2 className="w-5 h-5 md:w-6 md:h-6" />
-        </button>
+        {isVoiceAvailable && (
+          <button
+            onClick={handleSpeak}
+            className="ml-4 p-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-full transition-colors"
+            title="Lyssna på texten"
+          >
+            <Volume2 className="w-5 h-5 md:w-6 md:h-6" />
+          </button>
+        )}
       </div>
     </div>
   );
